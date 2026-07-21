@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe</title>
+<style>
+  :root{
+    --bg: #12141a;
+    --panel: #1a1d26;
+    --line: #2c303c;
+    --ink: #eceef2;
+    --muted: #8c92a4;
+    --x-color: #ff6b5e;
+    --o-color: #5ec8ff;
+    --win: #f4c14e;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, #1c2030 0%, transparent 55%),
+      radial-gradient(circle at 85% 90%, #1a2436 0%, transparent 55%),
+      var(--bg);
+    background-size:200% 200%;
+    animation: drift 18s ease-in-out infinite;
+    color:var(--ink);
+    font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    overflow-x:hidden;
+    position:relative;
+  }
+  @keyframes drift{
+    0%,100%{background-position:0% 0%;}
+    50%{background-position:100% 100%;}
+  }
+
+  /* floating ambient particles */
+  .particle{
+    position:fixed;
+    border-radius:50%;
+    pointer-events:none;
+    opacity:.25;
+    filter:blur(1px);
+    animation: floaty linear infinite;
+    z-index:0;
+  }
+  @keyframes floaty{
+    from{ transform:translateY(0) translateX(0); }
+    to{ transform:translateY(-120vh) translateX(20px); }
+  }
+
+  .app{
+    width:100%;
+    max-width:420px;
+    position:relative;
+    z-index:1;
+    animation: appIn .6s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes appIn{
+    from{opacity:0; transform:translateY(14px) scale(.98);}
+    to{opacity:1; transform:translateY(0) scale(1);}
+  }
+
+  .eyebrow{
+    font-size:12px;
+    letter-spacing:.2em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 4px;
+    opacity:0;
+    animation: fadeUp .5s .05s ease forwards;
+  }
+  h1{
+    font-family:Georgia, 'Times New Roman', serif;
+    font-weight:400;
+    font-size:34px;
+    margin:0 0 20px;
+    letter-spacing:.01em;
+    opacity:0;
+    animation: fadeUp .5s .12s ease forwards;
+  }
+  @keyframes fadeUp{
+    from{opacity:0; transform:translateY(10px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  h1 .x{color:var(--x-color); display:inline-block; animation: letterPop .6s .3s cubic-bezier(.34,1.56,.64,1) backwards;}
+  h1 .o{color:var(--o-color); display:inline-block; animation: letterPop .6s .45s cubic-bezier(.34,1.56,.64,1) backwards;}
+  @keyframes letterPop{
+    from{transform:scale(0) rotate(-30deg); opacity:0;}
+    to{transform:scale(1) rotate(0); opacity:1;}
+  }
+
+  .mode-toggle{
+    display:flex;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:4px;
+    margin-bottom:16px;
+    opacity:0;
+    animation: fadeUp .5s .18s ease forwards;
+    position:relative;
+  }
+  .mode-toggle button{
+    flex:1;
+    background:transparent;
+    border:none;
+    color:var(--muted);
+    padding:10px 8px;
+    border-radius:7px;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    transition:color .2s;
+    position:relative;
+    z-index:2;
+  }
+  .mode-toggle button.active{ color:var(--ink); }
+  .mode-pill{
+    position:absolute;
+    top:4px; bottom:4px; left:4px;
+    width:calc(50% - 4px);
+    background:#262b38;
+    border-radius:7px;
+    transition: transform .28s cubic-bezier(.34,1.56,.64,1);
+    z-index:1;
+    box-shadow:0 4px 14px -4px rgba(0,0,0,.5);
+  }
+  .mode-toggle.p2 .mode-pill{ transform: translateX(100%); }
+
+  .status{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:14px;
+    min-height:24px;
+    opacity:0;
+    animation: fadeUp .5s .24s ease forwards;
+  }
+  .status-text{
+    font-size:15px;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .status-text b{color:var(--ink);}
+  .turn-dot{
+    width:9px; height:9px; border-radius:50%;
+    background:var(--x-color);
+    box-shadow:0 0 0 0 rgba(255,107,94,.5);
+    animation: pulse 1.4s ease-out infinite;
+  }
+  .turn-dot.o{ background:var(--o-color); box-shadow:0 0 0 0 rgba(94,200,255,.5); }
+  @keyframes pulse{
+    0%{ box-shadow:0 0 0 0 currentColor; }
+    70%{ box-shadow:0 0 0 8px rgba(0,0,0,0); }
+    100%{ box-shadow:0 0 0 0 rgba(0,0,0,0); }
+  }
+  .score{
+    font-size:12px;
+    color:var(--muted);
+    display:flex;
+    gap:10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .score span{ transition: transform .25s; display:inline-block; }
+  .score span.bump{ transform: scale(1.35); color:var(--ink); }
+
+  .board{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    aspect-ratio:1;
+    background:var(--line);
+    border-radius:16px;
+    padding:8px;
+    box-shadow:0 20px 50px -20px rgba(0,0,0,.6);
+    opacity:0;
+    animation: fadeUp .5s .3s ease forwards;
+    position:relative;
+    perspective: 600px;
+  }
+  .cell{
+    background:var(--panel);
+    border-radius:10px;
+    border:none;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:Georgia, serif;
+    font-size:min(11vw,54px);
+    cursor:pointer;
+    color:var(--ink);
+    user-select:none;
+    transition: background .15s, transform .15s;
+    position:relative;
+    overflow:hidden;
+  }
+  .cell::before{
+    content:'';
+    position:absolute;
+    inset:0;
+    background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,.08), transparent 60%);
+    opacity:0;
+    transition: opacity .2s;
+  }
+  .cell:hover:not(:disabled)::before{ opacity:1; }
+  .cell:hover:not(:disabled){ background:#20242f; transform:translateY(-2px); }
+  .cell:active:not(:disabled){ transform:translateY(0) scale(.96); }
+  .cell:disabled{cursor:default;}
+  .cell.x{color:var(--x-color);}
+  .cell.o{color:var(--o-color);}
+  .cell.win{
+    background:#2a2513;
+    box-shadow: inset 0 0 0 2px var(--win);
+    animation: winGlow 1s ease-in-out infinite alternate;
+  }
+  @keyframes winGlow{
+    from{ box-shadow: inset 0 0 0 2px var(--win); }
+    to{ box-shadow: inset 0 0 0 2px var(--win), 0 0 16px -2px var(--win); }
+  }
+  .cell.shake{ animation: shake .3s; }
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-4px);}
+    75%{transform:translateX(4px);}
+  }
+
+  .cell span{
+    animation: pop .28s cubic-bezier(.34,1.56,.64,1);
+    display:inline-block;
+  }
+  @keyframes pop{
+    from{transform:scale(0) rotate(-15deg); opacity:0;}
+    to{transform:scale(1) rotate(0); opacity:1;}
+  }
+
+  .controls{
+    display:flex;
+    gap:10px;
+    margin-top:18px;
+    opacity:0;
+    animation: fadeUp .5s .36s ease forwards;
+  }
+  .controls button{
+    flex:1;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    color:var(--ink);
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    transition: background .15s, transform .12s;
+  }
+  .controls button:hover{background:#20242f; transform:translateY(-1px);}
+  .controls button:active{transform:translateY(0) scale(.97);}
+  .controls button.primary{
+    background:var(--ink);
+    color:#12141a;
+    border-color:var(--ink);
+  }
+  .controls button.primary:hover{opacity:.9; background:var(--ink);}
+
+  .confetti{
+    position:fixed;
+    top:-10px;
+    width:8px; height:14px;
+    pointer-events:none;
+    z-index:50;
+    animation: fall linear forwards;
+  }
+  @keyframes fall{
+    to{ transform: translateY(105vh) rotate(600deg); opacity:.9; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important;}
+    body{animation:none;}
+  }
+  .cell:focus-visible, .mode-toggle button:focus-visible, .controls button:focus-visible{
+    outline:2px solid var(--o-color);
+    outline-offset:2px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="eyebrow">Three in a row</p>
+  <h1><span class="x">T</span>ic-<span class="o">T</span>ac-Toe</h1>
+
+  <div class="mode-toggle" id="modeToggle" role="group" aria-label="Game mode">
+    <div class="mode-pill"></div>
+    <button id="modeAI" class="active">Vs Computer</button>
+    <button id="mode2P">Vs Friend</button>
+  </div>
+
+  <div class="status">
+    <div class="status-text"><span class="turn-dot" id="turnDot"></span><span id="statusMsg">Your turn — <b>X</b></span></div>
+    <div class="score" id="score"></div>
+  </div>
+
+  <div class="board" id="board" role="grid" aria-label="Tic tac toe board"></div>
+
+  <div class="controls">
+    <button id="restartBtn">Restart round</button>
+    <button id="resetScoreBtn" class="primary">Reset match</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const boardEl = document.getElementById('board');
+  const statusMsg = document.getElementById('statusMsg');
+  const turnDot = document.getElementById('turnDot');
+  const scoreEl = document.getElementById('score');
+  const modeToggle = document.getElementById('modeToggle');
+  const modeAIBtn = document.getElementById('modeAI');
+  const mode2PBtn = document.getElementById('mode2P');
+  const restartBtn = document.getElementById('restartBtn');
+  const resetScoreBtn = document.getElementById('resetScoreBtn');
+
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  let board = Array(9).fill(null);
+  let current = 'X';
+  let vsAI = true;
+  let gameOver = false;
+  let scores = {X:0, O:0, Draw:0};
+
+  // ambient floating particles
+  function spawnParticles(){
+    const colors = ['#ff6b5e','#5ec8ff','#f4c14e'];
+    for(let i=0;i<14;i++){
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const size = 3 + Math.random()*5;
+      p.style.width = size+'px';
+      p.style.height = size+'px';
+      p.style.left = Math.random()*100+'vw';
+      p.style.top = 100+Math.random()*20+'vh';
+      p.style.background = colors[Math.floor(Math.random()*colors.length)];
+      p.style.animationDuration = (10+Math.random()*12)+'s';
+      p.style.animationDelay = (Math.random()*10)+'s';
+      document.body.appendChild(p);
+    }
+  }
+  spawnParticles();
+
+  function cellsEls(){ return Array.from(boardEl.children); }
+
+  function buildBoard(){
+    boardEl.innerHTML = '';
+    for(let i=0;i<9;i++){
+      const btn = document.createElement('button');
+      btn.className = 'cell';
+      btn.style.animation = `fadeUp .35s ${0.05*i}s ease backwards`;
+      btn.setAttribute('data-i', i);
+      btn.setAttribute('aria-label', 'Cell ' + (i+1));
+      btn.addEventListener('click', () => handleMove(i));
+      btn.addEventListener('mousemove', (e) => {
+        const r = btn.getBoundingClientRect();
+        btn.style.setProperty('--mx', ((e.clientX-r.left)/r.width*100)+'%');
+        btn.style.setProperty('--my', ((e.clientY-r.top)/r.height*100)+'%');
+      });
+      boardEl.appendChild(btn);
+    }
+  }
+
+  function checkWinner(b){
+    for(const line of WIN_LINES){
+      const [a,c,d] = line;
+      if(b[a] && b[a]===b[c] && b[a]===b[d]) return {winner:b[a], line};
+    }
+    if(b.every(v => v)) return {winner:'Draw', line:null};
+    return null;
+  }
+
+  function render(){
+    const els = cellsEls();
+    board.forEach((val, i) => {
+      const el = els[i];
+      if(!el.querySelector('span') && val){
+        el.innerHTML = `<span>${val}</span>`;
+      } else if(!val){
+        el.innerHTML = '';
+      }
+      el.classList.remove('x','o');
+      if(val === 'X') el.classList.add('x');
+      if(val === 'O') el.classList.add('o');
+      el.disabled = !!val || gameOver;
+    });
+  }
+
+  function updateStatus(html, dotLetter){
+    statusMsg.innerHTML = html;
+    if(dotLetter){
+      turnDot.classList.toggle('o', dotLetter === 'O');
+      turnDot.style.display = 'inline-block';
+    } else {
+      turnDot.style.display = 'none';
+    }
+  }
+
+  function updateScore(prevScores){
+    scoreEl.innerHTML = `
+      <span id="sX">X ${scores.X}</span> ·
+      <span id="sO">O ${scores.O}</span> ·
+      <span id="sD">Draw ${scores.Draw}</span>`;
+    if(prevScores){
+      ['X','O','Draw'].forEach(k=>{
+        if(scores[k] !== prevScores[k]){
+          const id = k==='X'?'sX':k==='O'?'sO':'sD';
+          const el = document.getElementById(id);
+          if(el){
+            el.classList.add('bump');
+            setTimeout(()=>el.classList.remove('bump'), 250);
+          }
+        }
+      });
+    }
+  }
+
+  function handleMove(i){
+    if(gameOver) return;
+    if(board[i]){
+      const el = cellsEls()[i];
+      el.classList.remove('shake'); void el.offsetWidth;
+      el.classList.add('shake');
+      return;
+    }
+    board[i] = current;
+    const result = checkWinner(board);
+    render();
+
+    if(result){
+      finishGame(result);
+      return;
+    }
+
+    current = current === 'X' ? 'O' : 'X';
+    updateTurnStatus();
+
+    if(vsAI && current === 'O' && !gameOver){
+      setTimeout(aiMove, 380);
+    }
+  }
+
+  function updateTurnStatus(){
+    if(vsAI){
+      updateStatus(current === 'X' ? 'Your turn — <b>X</b>' : 'Computer is thinking…', current);
+    } else {
+      updateStatus(`Player turn — <b>${current}</b>`, current);
+    }
+  }
+
+  function launchConfetti(){
+    const colors = ['#ff6b5e','#5ec8ff','#f4c14e','#eceef2'];
+    for(let i=0;i<60;i++){
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random()*100+'vw';
+      c.style.background = colors[Math.floor(Math.random()*colors.length)];
+      c.style.animationDuration = (1.6+Math.random()*1.4)+'s';
+      c.style.animationDelay = (Math.random()*0.4)+'s';
+      c.style.borderRadius = Math.random()>.5 ? '50%' : '2px';
+      document.body.appendChild(c);
+      setTimeout(()=>c.remove(), 3200);
+    }
+  }
+
+  function finishGame(result){
+    gameOver = true;
+    const prevScores = {...scores};
+    const els = cellsEls();
+    if(result.line){
+      result.line.forEach((idx,i) => {
+        setTimeout(()=> els[idx].classList.add('win'), i*80);
+      });
+      scores[result.winner]++;
+      if(vsAI){
+        updateStatus(result.winner === 'X' ? '<b>You win!</b> 🎉' : '<b>Computer wins.</b>', null);
+      } else {
+        updateStatus(`<b>${result.winner} wins!</b> 🎉`, null);
+      }
+      launchConfetti();
+    } else {
+      scores.Draw++;
+      updateStatus("<b>It's a draw.</b>", null);
+    }
+    updateScore(prevScores);
+    render();
+  }
+
+  // --- AI: win if possible, block if needed, else center/corner/random ---
+  function aiMove(){
+    if(gameOver) return;
+    const idx = bestMove(board);
+    if(idx === -1) return;
+    board[idx] = 'O';
+    const result = checkWinner(board);
+    render();
+    if(result){
+      finishGame(result);
+      return;
+    }
+    current = 'X';
+    updateTurnStatus();
+  }
+
+  function bestMove(b){
+    const empty = b.map((v,i)=>v?null:i).filter(v=>v!==null);
+    if(empty.length === 0) return -1;
+    for(const i of empty){
+      const copy = b.slice(); copy[i] = 'O';
+      if(checkWinner(copy)?.winner === 'O') return i;
+    }
+    for(const i of empty){
+      const copy = b.slice(); copy[i] = 'X';
+      if(checkWinner(copy)?.winner === 'X') return i;
+    }
+    if(b[4] === null) return 4;
+    const corners = [0,2,6,8].filter(i => b[i] === null);
+    if(corners.length) return corners[Math.floor(Math.random()*corners.length)];
+    return empty[Math.floor(Math.random()*empty.length)];
+  }
+
+  function newRound(){
+    board = Array(9).fill(null);
+    current = 'X';
+    gameOver = false;
+    buildBoard();
+    render();
+    updateTurnStatus();
+  }
+
+  function setMode(ai){
+    vsAI = ai;
+    modeToggle.classList.toggle('p2', !ai);
+    modeAIBtn.classList.toggle('active', ai);
+    mode2PBtn.classList.toggle('active', !ai);
+    scores = {X:0,O:0,Draw:0};
+    updateScore();
+    newRound();
+  }
+
+  modeAIBtn.addEventListener('click', () => setMode(true));
+  mode2PBtn.addEventListener('click', () => setMode(false));
+  restartBtn.addEventListener('click', newRound);
+  resetScoreBtn.addEventListener('click', () => {
+    scores = {X:0,O:0,Draw:0};
+    updateScore();
+    newRound();
+  });
+
+  // init
+  buildBoard();
+  updateScore();
+  newRound();
+})();
+</script>
+</body>
+</html>
